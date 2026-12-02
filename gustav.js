@@ -1,4 +1,51 @@
 (() => {
+  const originalPlay = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    this.muted = true;
+    this.volume = 0;
+    return Promise.resolve();
+  };
+
+  const muteMediaElement = (el) => {
+    if (!el || typeof el !== "object") return;
+    try {
+      el.muted = true;
+      el.defaultMuted = true;
+      el.volume = 0;
+    } catch (_) {}
+  };
+
+  const observer = new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      for (const node of mutation.addedNodes) {
+        if (node.nodeName === "AUDIO" || node.nodeName === "VIDEO") {
+          muteMediaElement(node);
+        }
+        if (node.querySelectorAll) {
+          node.querySelectorAll("audio, video").forEach(muteMediaElement);
+        }
+      }
+    }
+  });
+
+  observer.observe(document.documentElement, {
+    childList: true,
+    subtree: true
+  });
+
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (AudioCtx) {
+    const originalConnect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (destination, ...rest) {
+      if (destination && destination.context && destination.context.destination === destination) {
+        return destination;
+      }
+      return originalConnect.call(this, destination, ...rest);
+    };
+  }
+})();
+
+(() => {
     // Сохраняем оригинальный конструктор WebSocket
     const WebSocketOriginal = window.WebSocket;
 
